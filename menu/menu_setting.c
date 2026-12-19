@@ -3467,6 +3467,24 @@ static size_t setting_get_string_representation_uint_menu_backdrop_thumbnails(
    }
 }
 
+static size_t setting_get_string_representation_uint_xmb_thumbnail_vertical_pos(
+      rarch_setting_t *setting, char *s, size_t len)
+{
+   if (!setting)
+      return 0;
+
+   switch (*setting->value.target.unsigned_integer)
+   {
+      case 0:
+         return strlcpy(s, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_XMB_THUMBNAIL_POS_TOP), len);
+      case 2:
+         return strlcpy(s, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_XMB_THUMBNAIL_POS_BOTTOM), len);
+      default:
+      case 1:
+         return strlcpy(s, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_XMB_THUMBNAIL_POS_CENTER), len);
+   }
+}
+
 static void setting_set_string_representation_timedate_date_separator(char *s)
 {
    settings_t *settings                  = config_get_ptr();
@@ -20246,6 +20264,26 @@ static bool setting_append_list(
                   &setting_get_string_representation_uint_menu_thumbnails;
             menu_settings_list_current_add_range(list, list_info, 0, PLAYLIST_THUMBNAIL_MODE_LAST - PLAYLIST_THUMBNAIL_MODE_OFF - 1, 1, true, true);
             (*list)[list_info->index - 1].ui_type   = ST_UI_TYPE_UINT_RADIO_BUTTONS;
+
+            if (string_is_equal(settings->arrays.menu_driver, "xmb"))
+            {
+               CONFIG_UINT(
+                     list, list_info,
+                     &settings->uints.menu_xmb_thumbnail_vertical_position,
+                     MENU_ENUM_LABEL_MENU_XMB_THUMBNAIL_VERTICAL_POSITION,
+                     MENU_ENUM_LABEL_VALUE_MENU_XMB_THUMBNAIL_VERTICAL_POSITION,
+                     DEFAULT_XMB_THUMBNAIL_VERTICAL_POSITION,
+                     &group_info,
+                     &subgroup_info,
+                     parent_group,
+                     general_write_handler,
+                     general_read_handler);
+               (*list)[list_info->index - 1].action_ok = &setting_action_ok_uint;
+               (*list)[list_info->index - 1].get_string_representation =
+                     &setting_get_string_representation_uint_xmb_thumbnail_vertical_pos;
+               menu_settings_list_current_add_range(list, list_info, 0, 2, 1, true, true);
+               (*list)[list_info->index - 1].ui_type   = ST_UI_TYPE_UINT_RADIO_BUTTONS;
+            }
 
             CONFIG_UINT(
                   list, list_info,

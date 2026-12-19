@@ -7582,6 +7582,43 @@ static void xmb_draw_backdrop(
       dispctx->blend_end(userdata);
 }
 
+static void xmb_apply_primary_thumbnail_vertical_pos(
+      xmb_handle_t *xmb,
+      unsigned video_height,
+      unsigned vertical_pos,
+      bool thumbnail_background,
+      float scaled_thumb_height,
+      float *thumb_y,
+      enum gfx_thumbnail_alignment *alignment)
+{
+   /* Safe top edge below the top-right clock & header icon */
+   float top_y         = xmb->margins_title_top + (xmb->icon_size * 0.75f);
+   /* Safe bottom margin above the bottom-right entry counter */
+   float bottom_margin = (12.0f * xmb->last_scale_factor)
+                       + xmb->font_size
+                       + (xmb->icon_size * 0.35f);
+
+   switch (vertical_pos)
+   {
+      case 0: /* Top */
+         *thumb_y   = top_y;
+         *alignment = GFX_THUMBNAIL_ALIGN_TOP;
+         break;
+      case 2: /* Bottom */
+         *thumb_y   = (float)video_height - bottom_margin - scaled_thumb_height;
+         if (*thumb_y < top_y)
+            *thumb_y = top_y;
+         *alignment = GFX_THUMBNAIL_ALIGN_BOTTOM;
+         break;
+      case 1: /* Center (default XMB position) */
+      default:
+         *alignment = (thumbnail_background)
+               ? GFX_THUMBNAIL_ALIGN_CENTRE
+               : GFX_THUMBNAIL_ALIGN_TOP;
+         break;
+   }
+}
+
 static void xmb_draw_dark_layer(
       xmb_handle_t *xmb,
       gfx_display_t *p_disp,
@@ -8677,6 +8714,8 @@ static void xmb_frame(void *data, video_frame_info_t *video_info)
             /* Right *or* left, right side */
             else if (show_right_thumbnail || show_left_thumbnail)
             {
+               enum gfx_thumbnail_alignment alignment = (thumbnail_background)
+                     ? GFX_THUMBNAIL_ALIGN_CENTRE : GFX_THUMBNAIL_ALIGN_TOP;
                float thumb_width         = right_thumbnail_margin_width;
                float thumb_height        = thumbnail_margin_height_under;
                float scaled_thumb_width  = thumb_width * thumbnail_scale_factor;
@@ -8684,6 +8723,13 @@ static void xmb_frame(void *data, video_frame_info_t *video_info)
                float thumb_x             = right_thumbnail_margin_x
                                          + ((thumb_width - scaled_thumb_width) / 2.0f);
                float thumb_y             = xmb->margins_screen_top + (xmb->icon_size / 1.5f);
+
+               if (show_right_thumbnail)
+                  xmb_apply_primary_thumbnail_vertical_pos(
+                        xmb, video_height,
+                        settings->uints.menu_xmb_thumbnail_vertical_position,
+                        thumbnail_background, scaled_thumb_height,
+                        &thumb_y, &alignment);
 
                if (thumbnail_background)
                   gfx_display_draw_quad(
@@ -8709,7 +8755,7 @@ static void xmb_frame(void *data, video_frame_info_t *video_info)
                      thumb_y,
                      (scaled_thumb_width  > 0.0f) ? (unsigned)scaled_thumb_width  : 0,
                      (scaled_thumb_height > 0.0f) ? (unsigned)scaled_thumb_height : 0,
-                     (thumbnail_background) ? GFX_THUMBNAIL_ALIGN_CENTRE : GFX_THUMBNAIL_ALIGN_TOP,
+                     alignment,
                      1.0f, 1.0f, &thumbnail_shadow);
             }
          }
@@ -8718,6 +8764,8 @@ static void xmb_frame(void *data, video_frame_info_t *video_info)
             /* Right thumbnail, right side */
             if (show_right_thumbnail)
             {
+               enum gfx_thumbnail_alignment alignment = (thumbnail_background)
+                     ? GFX_THUMBNAIL_ALIGN_CENTRE : GFX_THUMBNAIL_ALIGN_TOP;
                float y_offset            = xmb->icon_size / 1.5f;
                float thumb_width         = right_thumbnail_margin_width;
                float thumb_height        = thumbnail_margin_height_under;
@@ -8726,6 +8774,12 @@ static void xmb_frame(void *data, video_frame_info_t *video_info)
                float thumb_x             = right_thumbnail_margin_x
                                          + ((thumb_width - scaled_thumb_width) / 2.0f);
                float thumb_y             = xmb->margins_screen_top + y_offset;
+
+               xmb_apply_primary_thumbnail_vertical_pos(
+                     xmb, video_height,
+                     settings->uints.menu_xmb_thumbnail_vertical_position,
+                     thumbnail_background, scaled_thumb_height,
+                     &thumb_y, &alignment);
 
                if (thumbnail_background)
                   gfx_display_draw_quad(
@@ -8751,7 +8805,7 @@ static void xmb_frame(void *data, video_frame_info_t *video_info)
                      thumb_y,
                      (scaled_thumb_width  > 0.0f) ? (unsigned)scaled_thumb_width  : 0,
                      (scaled_thumb_height > 0.0f) ? (unsigned)scaled_thumb_height : 0,
-                     (thumbnail_background) ? GFX_THUMBNAIL_ALIGN_CENTRE : GFX_THUMBNAIL_ALIGN_TOP,
+                     alignment,
                      1.0f, 1.0f, &thumbnail_shadow);
             }
 

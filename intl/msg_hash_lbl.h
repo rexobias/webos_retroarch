@@ -3972,6 +3972,10 @@ MSG_HASH(
    "menu_xmb_thumbnail_scale_factor"
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_MENU_XMB_THUMBNAIL_VERTICAL_POSITION,
+   "menu_xmb_thumbnail_vertical_position"
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_MENU_XMB_VERTICAL_FADE_FACTOR,
    "menu_xmb_vertical_fade_factor"
    )

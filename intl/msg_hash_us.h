@@ -11357,6 +11357,18 @@ MSG_HASH(
    "Backdrops"
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_XMB_THUMBNAIL_POS_TOP,
+   "Top"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_XMB_THUMBNAIL_POS_CENTER,
+   "Center"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_XMB_THUMBNAIL_POS_BOTTOM,
+   "Bottom"
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SCROLL_NORMAL,
    "Normal"
    )
@@ -12288,6 +12300,14 @@ MSG_HASH(
 MSG_HASH(
    MENU_ENUM_SUBLABEL_MENU_XMB_THUMBNAIL_SCALE_FACTOR,
    "Reduce thumbnail display size by scaling maximum allowed width."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_MENU_XMB_THUMBNAIL_VERTICAL_POSITION,
+   "Primary Thumbnail Vertical Position"
+   )
+MSG_HASH(
+   MENU_ENUM_SUBLABEL_MENU_XMB_THUMBNAIL_VERTICAL_POSITION,
+   "Choose the vertical position of the primary thumbnail (Top, Center, or Bottom)."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_MENU_XMB_VERTICAL_FADE_FACTOR,
