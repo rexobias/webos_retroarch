@@ -253,10 +253,18 @@ static bool gfx_thumbnail_get_path(
                *path          = path_data->left_path;
                return true;
             }
+            break;
          case GFX_THUMBNAIL_ICON:
             if (!string_is_empty(path_data->icon_path))
             {
                *path          = path_data->icon_path;
+               return true;
+            }
+            break;
+         case GFX_THUMBNAIL_BACKDROP:
+            if (!string_is_empty(path_data->backdrop_path))
+            {
+               *path          = path_data->backdrop_path;
                return true;
             }
             break;
@@ -327,7 +335,10 @@ void gfx_thumbnail_request(
                         thumbnail_path, video_driver_supports_rgba(),
                         gfx_thumbnail_upscale_threshold,
                         gfx_thumbnail_handle_upload, thumbnail_tag))
-                  thumbnail->status = GFX_THUMBNAIL_STATUS_PENDING;
+               {
+                  thumbnail->status  = GFX_THUMBNAIL_STATUS_PENDING;
+                  thumbnail->list_id = p_gfx_thumb->list_id;
+               }
             }
 #ifdef HAVE_NETWORKING
             /* Handle on demand thumbnail downloads */
@@ -432,7 +443,10 @@ void gfx_thumbnail_request_file(
          file_path, video_driver_supports_rgba(),
          gfx_thumbnail_upscale_threshold,
          gfx_thumbnail_handle_upload, thumbnail_tag))
-      thumbnail->status = GFX_THUMBNAIL_STATUS_PENDING;
+   {
+      thumbnail->status  = GFX_THUMBNAIL_STATUS_PENDING;
+      thumbnail->list_id = p_gfx_thumb->list_id;
+   }
 }
 
 /* Resets (and free()s the current texture of) the
@@ -456,12 +470,25 @@ void gfx_thumbnail_reset(gfx_thumbnail_t *thumbnail)
    /* Reset all parameters */
    thumbnail->status      = GFX_THUMBNAIL_STATUS_UNKNOWN;
    thumbnail->texture     = 0;
+   thumbnail->list_id     = 0;
    thumbnail->width       = 0;
    thumbnail->height      = 0;
    thumbnail->alpha       = 0.0f;
    thumbnail->delay_timer = 0.0f;
    thumbnail->flags      &= ~(GFX_THUMB_FLAG_FADE_ACTIVE
                             | GFX_THUMB_FLAG_CORE_ASPECT);
+}
+
+void gfx_thumbnail_reset_if_orphaned(gfx_thumbnail_t *thumbnail)
+{
+   if (   thumbnail
+       && (thumbnail->status == GFX_THUMBNAIL_STATUS_PENDING)
+       && (thumbnail->list_id != gfx_thumb_st.list_id))
+   {
+      thumbnail->status      = GFX_THUMBNAIL_STATUS_UNKNOWN;
+      thumbnail->delay_timer = 0.0f;
+      thumbnail->list_id     = 0;
+   }
 }
 
 /* Stream processing */

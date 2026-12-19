@@ -11353,6 +11353,10 @@ MSG_HASH(
    "Content Logo"
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_THUMBNAIL_MODE_BACKDROPS,
+   "Backdrops"
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_VALUE_SCROLL_NORMAL,
    "Normal"
    )
@@ -12140,6 +12144,22 @@ MSG_HASH(
 MSG_HASH(
    MENU_ENUM_SUBLABEL_ICON_THUMBNAILS,
    "Type of playlist icon thumbnail to display."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_BACKDROP_THUMBNAILS,
+   "Background Backdrop"
+   )
+MSG_HASH(
+   MENU_ENUM_SUBLABEL_BACKDROP_THUMBNAILS,
+   "Fullscreen per-game artwork displayed behind the menu (loads from Named_Backdrops)."
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_VALUE_MENU_BACKDROP_OPACITY,
+   "Background Backdrop Opacity"
+   )
+MSG_HASH(
+   MENU_ENUM_SUBLABEL_MENU_BACKDROP_OPACITY,
+   "Adjust the opacity of the fullscreen per-game background backdrop."
    )
 MSG_HASH(
    MENU_ENUM_LABEL_VALUE_DYNAMIC_WALLPAPER,

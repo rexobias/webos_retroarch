@@ -46,7 +46,8 @@ enum gfx_thumbnail_id
 {
    GFX_THUMBNAIL_RIGHT = 0,
    GFX_THUMBNAIL_LEFT,
-   GFX_THUMBNAIL_ICON
+   GFX_THUMBNAIL_ICON,
+   GFX_THUMBNAIL_BACKDROP
 };
 
 /* Prevent direct access to gfx_thumbnail_path_data_t members */
@@ -74,6 +75,7 @@ struct gfx_thumbnail_path_data
    char right_path[PATH_MAX_LENGTH];
    char left_path[PATH_MAX_LENGTH];
    char icon_path[PATH_MAX_LENGTH];
+   char backdrop_path[PATH_MAX_LENGTH];
 };
 
 /* Initialisation */

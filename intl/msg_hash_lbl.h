@@ -3940,6 +3940,14 @@ MSG_HASH(
    "icon_thumbnails"
    )
 MSG_HASH(
+   MENU_ENUM_LABEL_BACKDROP_THUMBNAILS,
+   "backdrop_thumbnails"
+   )
+MSG_HASH(
+   MENU_ENUM_LABEL_MENU_BACKDROP_OPACITY,
+   "menu_backdrop_opacity"
+   )
+MSG_HASH(
    MENU_ENUM_LABEL_TAKE_SCREENSHOT,
    "take_screenshot"
    )

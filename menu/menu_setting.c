@@ -3445,6 +3445,28 @@ static size_t setting_get_string_representation_uint_menu_thumbnails(
    }
 }
 
+static size_t setting_get_string_representation_uint_menu_backdrop_thumbnails(
+      rarch_setting_t *setting, char *s, size_t len)
+{
+   if (!setting)
+      return 0;
+
+   switch (*setting->value.target.unsigned_integer)
+   {
+      default:
+      case 0:
+         return strlcpy(s, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_OFF), len);
+      case 1:
+         return strlcpy(s, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_THUMBNAIL_MODE_BACKDROPS), len);
+      case 2:
+         return strlcpy(s, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_THUMBNAIL_MODE_SCREENSHOTS), len);
+      case 3:
+         return strlcpy(s, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_THUMBNAIL_MODE_TITLE_SCREENS), len);
+      case 4:
+         return strlcpy(s, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_THUMBNAIL_MODE_BOXARTS), len);
+   }
+}
+
 static void setting_set_string_representation_timedate_date_separator(char *s)
 {
    settings_t *settings                  = config_get_ptr();
@@ -20261,6 +20283,38 @@ static bool setting_append_list(
                   &setting_get_string_representation_uint_menu_thumbnails;
             menu_settings_list_current_add_range(list, list_info, 0, PLAYLIST_THUMBNAIL_MODE_LAST - PLAYLIST_THUMBNAIL_MODE_OFF - 1, 1, true, true);
             (*list)[list_info->index - 1].ui_type   = ST_UI_TYPE_UINT_RADIO_BUTTONS;
+
+            CONFIG_UINT(
+                  list, list_info,
+                  &settings->uints.menu_backdrop_thumbnails,
+                  MENU_ENUM_LABEL_BACKDROP_THUMBNAILS,
+                  MENU_ENUM_LABEL_VALUE_BACKDROP_THUMBNAILS,
+                  DEFAULT_MENU_BACKDROP_THUMBNAILS_DEFAULT,
+                  &group_info,
+                  &subgroup_info,
+                  parent_group,
+                  general_write_handler,
+                  general_read_handler);
+            (*list)[list_info->index - 1].action_ok = &setting_action_ok_uint;
+            (*list)[list_info->index - 1].get_string_representation =
+                  &setting_get_string_representation_uint_menu_backdrop_thumbnails;
+            menu_settings_list_current_add_range(list, list_info, 0, 4, 1, true, true);
+            (*list)[list_info->index - 1].ui_type   = ST_UI_TYPE_UINT_RADIO_BUTTONS;
+
+            CONFIG_FLOAT(
+                  list, list_info,
+                  &settings->floats.menu_backdrop_opacity,
+                  MENU_ENUM_LABEL_MENU_BACKDROP_OPACITY,
+                  MENU_ENUM_LABEL_VALUE_MENU_BACKDROP_OPACITY,
+                  DEFAULT_MENU_BACKDROP_OPACITY,
+                  "%.2f",
+                  &group_info,
+                  &subgroup_info,
+                  parent_group,
+                  general_write_handler,
+                  general_read_handler);
+            (*list)[list_info->index - 1].action_ok = &setting_action_ok_uint;
+            menu_settings_list_current_add_range(list, list_info, 0.0, 1.0, 0.05, true, true);
 
             CONFIG_BOOL(
                   list, list_info,

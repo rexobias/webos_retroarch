@@ -294,6 +294,7 @@ typedef struct settings
       unsigned gfx_thumbnails;
       unsigned menu_left_thumbnails;
       unsigned menu_icon_thumbnails;
+      unsigned menu_backdrop_thumbnails;
       unsigned gfx_thumbnail_upscale_threshold;
       unsigned menu_rgui_thumbnail_downscaler;
       unsigned menu_rgui_thumbnail_delay;
@@ -423,6 +424,7 @@ typedef struct settings
       float menu_widget_scale_factor;
       float menu_widget_scale_factor_windowed;
       float menu_wallpaper_opacity;
+      float menu_backdrop_opacity;
       float menu_framebuffer_opacity;
       float menu_footer_opacity;
       float menu_header_opacity;

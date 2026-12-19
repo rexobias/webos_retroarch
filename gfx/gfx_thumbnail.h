@@ -74,6 +74,7 @@ enum gfx_thumbnail_flags
 typedef struct
 {
    uintptr_t texture;
+   uint64_t list_id;
    unsigned width;
    unsigned height;
    float alpha;
@@ -194,6 +195,10 @@ void gfx_thumbnail_request_file(
 /* Resets (and free()s the current texture of) the
  * specified thumbnail */
 void gfx_thumbnail_reset(gfx_thumbnail_t *thumbnail);
+
+/* Resets a PENDING thumbnail back to UNKNOWN if its request was
+ * superseded by a gfx_thumbnail_cancel_pending_requests() call */
+void gfx_thumbnail_reset_if_orphaned(gfx_thumbnail_t *thumbnail);
 
 /* Stream processing */
 

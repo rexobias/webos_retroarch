@@ -42,6 +42,7 @@ static const char *gfx_thumbnail_get_type(
       unsigned gfx_thumbnails,
       unsigned left_thumbnails,
       unsigned icon_thumbnails,
+      unsigned backdrop_thumbnails,
       gfx_thumbnail_path_data_t *path_data,
       enum gfx_thumbnail_id thumbnail_id)
 {
@@ -68,6 +69,21 @@ static const char *gfx_thumbnail_get_type(
             else
                type = icon_thumbnails;
             break;
+         case GFX_THUMBNAIL_BACKDROP:
+            switch (backdrop_thumbnails)
+            {
+               case 1:
+                  return "Named_Backdrops";
+               case 2:
+                  return "Named_Snaps";
+               case 3:
+                  return "Named_Titles";
+               case 4:
+                  return "Named_Boxarts";
+               case 0:
+               default:
+                  goto end;
+            }
          default:
             goto end;
       }
@@ -143,6 +159,7 @@ void gfx_thumbnail_path_reset(gfx_thumbnail_path_data_t *path_data)
    path_data->right_path[0]        = '\0';
    path_data->left_path[0]         = '\0';
    path_data->icon_path[0]         = '\0';
+   path_data->backdrop_path[0]     = '\0';
 
    path_data->playlist_right_mode = PLAYLIST_THUMBNAIL_MODE_DEFAULT;
    path_data->playlist_left_mode  = PLAYLIST_THUMBNAIL_MODE_DEFAULT;
@@ -177,9 +194,10 @@ bool gfx_thumbnail_is_enabled(gfx_thumbnail_path_data_t *path_data,
    if (path_data)
    {
       settings_t          *settings = config_get_ptr();
-      unsigned gfx_thumbnails       = settings->uints.gfx_thumbnails;
-      unsigned menu_left_thumbnails = settings->uints.menu_left_thumbnails;
-      unsigned menu_icon_thumbnails = settings->uints.menu_icon_thumbnails;
+      unsigned gfx_thumbnails           = settings->uints.gfx_thumbnails;
+      unsigned menu_left_thumbnails     = settings->uints.menu_left_thumbnails;
+      unsigned menu_icon_thumbnails     = settings->uints.menu_icon_thumbnails;
+      unsigned menu_backdrop_thumbnails = settings->uints.menu_backdrop_thumbnails;
 
       switch (thumbnail_id)
       {
@@ -195,6 +213,8 @@ bool gfx_thumbnail_is_enabled(gfx_thumbnail_path_data_t *path_data,
             if (path_data->playlist_icon_mode != PLAYLIST_THUMBNAIL_MODE_DEFAULT)
                 return path_data->playlist_icon_mode != PLAYLIST_THUMBNAIL_MODE_OFF;
             return menu_icon_thumbnails != 0;
+         case GFX_THUMBNAIL_BACKDROP:
+            return menu_backdrop_thumbnails != 0;
          default:
             break;
       }
@@ -222,6 +242,7 @@ bool gfx_thumbnail_set_system(gfx_thumbnail_path_data_t *path_data,
     * thumbnail paths */
    path_data->right_path[0]       = '\0';
    path_data->left_path[0]        = '\0';
+   path_data->backdrop_path[0]    = '\0';
 
    /* 'Reset' path_data system string */
    path_data->system_len          = 0;
@@ -302,6 +323,7 @@ bool gfx_thumbnail_set_content(gfx_thumbnail_path_data_t *path_data, const char 
     * thumbnail paths */
    path_data->right_path[0]        = '\0';
    path_data->left_path[0]         = '\0';
+   path_data->backdrop_path[0]     = '\0';
 
    /* 'Reset' path_data content strings */
    path_data->content_path[0]      = '\0';
@@ -352,6 +374,7 @@ bool gfx_thumbnail_set_content_image(
     * thumbnail paths */
    path_data->right_path[0]        = '\0';
    path_data->left_path[0]         = '\0';
+   path_data->backdrop_path[0]     = '\0';
 
    /* 'Reset' path_data content strings */
    path_data->content_path[0]      = '\0';
@@ -425,6 +448,7 @@ bool gfx_thumbnail_set_content_playlist(
     * thumbnail paths */
    path_data->right_path[0]           = '\0';
    path_data->left_path[0]            = '\0';
+   path_data->backdrop_path[0]        = '\0';
 
    /* 'Reset' path_data content strings */
    path_data->content_path[0]         = '\0';
@@ -569,10 +593,12 @@ bool gfx_thumbnail_update_path(
    const char *system_name       = NULL;
    char *thumbnail_path          = NULL;
    const char *dir_thumbnails    = settings->paths.directory_thumbnails;
-   bool playlist_allow_non_png   = settings->bools.playlist_allow_non_png;
-   unsigned gfx_thumbnails       = settings->uints.gfx_thumbnails;
-   unsigned menu_left_thumbnails = settings->uints.menu_left_thumbnails;
-   unsigned menu_icon_thumbnails = settings->uints.menu_icon_thumbnails;
+   bool playlist_allow_non_png       = settings->bools.playlist_allow_non_png
+         || (thumbnail_id == GFX_THUMBNAIL_BACKDROP);
+   unsigned gfx_thumbnails           = settings->uints.gfx_thumbnails;
+   unsigned menu_left_thumbnails     = settings->uints.menu_left_thumbnails;
+   unsigned menu_icon_thumbnails     = settings->uints.menu_icon_thumbnails;
+   unsigned menu_backdrop_thumbnails = settings->uints.menu_backdrop_thumbnails;
    /* Thumbnail extension order. The default (i.e. png) is always the first. */
    #define MAX_SUPPORTED_THUMBNAIL_EXTENSIONS 5
    const char* const SUPPORTED_THUMBNAIL_EXTENSIONS[] = { ".png", ".jpg", ".jpeg", ".bmp", ".tga", 0 };
@@ -591,6 +617,9 @@ bool gfx_thumbnail_update_path(
          break;
       case GFX_THUMBNAIL_ICON:
          thumbnail_path = path_data->icon_path;
+         break;
+      case GFX_THUMBNAIL_BACKDROP:
+         thumbnail_path = path_data->backdrop_path;
          break;
       default:
          return false;
@@ -651,7 +680,8 @@ bool gfx_thumbnail_update_path(
       int  i;
       char tmp_buf[DIR_MAX_LENGTH];
       const char *type = gfx_thumbnail_get_type(gfx_thumbnails,
-            menu_left_thumbnails, menu_icon_thumbnails, path_data, thumbnail_id);
+            menu_left_thumbnails, menu_icon_thumbnails,
+            menu_backdrop_thumbnails, path_data, thumbnail_id);
       bool thumbnail_found = false;
       /* > Normal content: assemble path */
 

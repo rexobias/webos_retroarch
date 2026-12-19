@@ -304,7 +304,6 @@ typedef struct
    float zoom;
    float x;
    float y;
-   bool icon_hide;
 } xmb_node_t;
 
 typedef struct xmb_handle
@@ -368,9 +367,12 @@ typedef struct xmb_handle
    struct {
       gfx_thumbnail_t right;
       gfx_thumbnail_t left;
+      gfx_thumbnail_t backdrop;
+      gfx_thumbnail_t backdrop_prev;
       gfx_thumbnail_t savestate;
       enum xmb_pending_thumbnail_type pending;
       enum xmb_pending_thumbnail_type pending_icons;
+      bool pending_backdrop;
    } thumbnails;
 
    struct
@@ -634,7 +636,6 @@ static xmb_node_t *xmb_alloc_node(void)
    node->thumbnail_icon.icon.texture       = 0;
    node->fullpath     = NULL;
    node->console_name = NULL;
-   node->icon_hide    = false;
 
    return node;
 }
@@ -1334,6 +1335,39 @@ static void xmb_update_savestate_thumbnail_path(void *data, unsigned i)
    }
 }
 
+static void xmb_start_backdrop_transition(xmb_handle_t *xmb)
+{
+   if (!xmb)
+      return;
+
+   if (     xmb->thumbnails.backdrop.status == GFX_THUMBNAIL_STATUS_AVAILABLE
+         && xmb->thumbnails.backdrop.texture)
+   {
+      if (xmb->thumbnails.backdrop.flags & GFX_THUMB_FLAG_FADE_ACTIVE)
+      {
+         uintptr_t tag = (uintptr_t)&xmb->thumbnails.backdrop.alpha;
+         gfx_animation_kill_by_tag(&tag);
+      }
+
+      gfx_thumbnail_reset(&xmb->thumbnails.backdrop_prev);
+      xmb->thumbnails.backdrop_prev             = xmb->thumbnails.backdrop;
+      xmb->thumbnails.backdrop_prev.flags      &= ~GFX_THUMB_FLAG_FADE_ACTIVE;
+      if (xmb->thumbnails.backdrop_prev.alpha <= 0.0f)
+         xmb->thumbnails.backdrop_prev.alpha    = 1.0f;
+
+      xmb->thumbnails.backdrop.texture          = 0;
+      xmb->thumbnails.backdrop.list_id          = 0;
+      xmb->thumbnails.backdrop.width            = 0;
+      xmb->thumbnails.backdrop.height           = 0;
+      xmb->thumbnails.backdrop.alpha            = 0.0f;
+      xmb->thumbnails.backdrop.delay_timer      = 0.0f;
+      xmb->thumbnails.backdrop.status           = GFX_THUMBNAIL_STATUS_UNKNOWN;
+      xmb->thumbnails.backdrop.flags            = 0;
+   }
+   else
+      gfx_thumbnail_reset(&xmb->thumbnails.backdrop);
+}
+
 static void xmb_update_thumbnail_image(void *data)
 {
    xmb_handle_t *xmb          = (xmb_handle_t*)data;
@@ -1342,13 +1376,15 @@ static void xmb_update_thumbnail_image(void *data)
    if (!xmb)
       return;
 
-   xmb->thumbnails.pending = XMB_PENDING_THUMBNAIL_NONE;
+   xmb->thumbnails.pending          = XMB_PENDING_THUMBNAIL_NONE;
+   xmb->thumbnails.pending_backdrop = false;
    gfx_thumbnail_cancel_pending_requests();
 
    if (!xmb->skip_thumbnail_reset)
    {
       gfx_thumbnail_reset(&xmb->thumbnails.right);
       gfx_thumbnail_reset(&xmb->thumbnails.left);
+      xmb_start_backdrop_transition(xmb);
    }
 
    /* imageviewer content requires special treatment... */
@@ -1375,6 +1411,10 @@ static void xmb_update_thumbnail_image(void *data)
          xmb->thumbnails.pending =
                (xmb->thumbnails.pending == XMB_PENDING_THUMBNAIL_RIGHT)
                      ? XMB_PENDING_THUMBNAIL_BOTH : XMB_PENDING_THUMBNAIL_LEFT;
+
+      /* Fullscreen background backdrop */
+      if (gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_BACKDROP))
+         xmb->thumbnails.pending_backdrop = true;
    }
 
    if (xmb->want_fullscreen_thumbnails)
@@ -1413,7 +1453,8 @@ static void xmb_refresh_thumbnail_image(void *data, size_t i)
    /* Only refresh thumbnails if thumbnails are enabled */
    if (     (xmb->is_quick_menu || xmb->is_playlist || xmb->is_explore_list)
          && (  gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_RIGHT)
-            || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT))
+            || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT)
+            || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_BACKDROP))
       )
       xmb_update_thumbnail_image(xmb);
 }
@@ -1425,10 +1466,13 @@ static void xmb_unload_thumbnail_textures(void *data)
    if (!xmb)
       return;
 
-   xmb->thumbnails.pending = XMB_PENDING_THUMBNAIL_NONE;
+   xmb->thumbnails.pending          = XMB_PENDING_THUMBNAIL_NONE;
+   xmb->thumbnails.pending_backdrop = false;
    gfx_thumbnail_cancel_pending_requests();
    gfx_thumbnail_reset(&xmb->thumbnails.right);
    gfx_thumbnail_reset(&xmb->thumbnails.left);
+   gfx_thumbnail_reset(&xmb->thumbnails.backdrop);
+   gfx_thumbnail_reset(&xmb->thumbnails.backdrop_prev);
    gfx_thumbnail_reset(&xmb->thumbnails.savestate);
 }
 
@@ -1864,7 +1908,8 @@ static void xmb_selection_pointer_changed(
          iz = xmb->items_active_zoom;
 
          if (     gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_RIGHT)
-               || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT))
+               || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT)
+               || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_BACKDROP))
          {
             bool update_thumbnails = false;
 
@@ -1906,10 +1951,13 @@ static void xmb_selection_pointer_changed(
                    * persist, and be shown on the wrong entry) */
                   xmb->fullscreen_thumbnails_available = false;
                   xmb->thumbnails.pending              = XMB_PENDING_THUMBNAIL_NONE;
+                  xmb->thumbnails.pending_backdrop     = false;
                   gfx_thumbnail_set_content(menu_st->thumbnail_path_data, NULL);
                   gfx_thumbnail_cancel_pending_requests();
                   gfx_thumbnail_reset(&xmb->thumbnails.right);
                   gfx_thumbnail_reset(&xmb->thumbnails.left);
+                  gfx_thumbnail_reset(&xmb->thumbnails.backdrop);
+                  gfx_thumbnail_reset(&xmb->thumbnails.backdrop_prev);
                }
             }
 
@@ -2121,7 +2169,8 @@ static void xmb_list_open_new(xmb_handle_t *xmb,
    menu_st->entries.begin = skip;
 
    if (     gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_RIGHT)
-         || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT))
+         || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT)
+         || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_BACKDROP))
    {
       if (xmb->is_playlist || xmb->is_db_manager_list || xmb->is_explore_list)
       {
@@ -2589,7 +2638,8 @@ static void xmb_list_switch(xmb_handle_t *xmb)
    xmb->categories_active_idx_old = (unsigned)xmb->categories_selection_ptr;
 
    if (   gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_RIGHT)
-       || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT))
+       || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT)
+       || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_BACKDROP))
    {
       xmb_unload_thumbnail_textures(xmb);
 
@@ -3324,10 +3374,13 @@ static void xmb_populate_entries(void *data,
    {
       xmb->fullscreen_thumbnails_available = false;
       xmb->thumbnails.pending              = XMB_PENDING_THUMBNAIL_NONE;
+      xmb->thumbnails.pending_backdrop     = false;
       gfx_thumbnail_set_content(menu_st->thumbnail_path_data, NULL);
       gfx_thumbnail_cancel_pending_requests();
       gfx_thumbnail_reset(&xmb->thumbnails.right);
       gfx_thumbnail_reset(&xmb->thumbnails.left);
+      gfx_thumbnail_reset(&xmb->thumbnails.backdrop);
+      gfx_thumbnail_reset(&xmb->thumbnails.backdrop_prev);
 
       xmb_set_thumbnail_content(xmb, "imageviewer");
       xmb_update_thumbnail_image(xmb);
@@ -5188,7 +5241,6 @@ static int xmb_draw_item(
       gfx_display_set_alpha(color, MIN(node->alpha * xmb->alpha_list, xmb->alpha));
 
    if (     (!xmb->assets_missing)
-         && (!node->icon_hide)
          && (color[3] != 0)
          && (  (entry.flags & MENU_ENTRY_FLAG_CHECKED)
             || !( entry_type >= MENU_SETTING_DROPDOWN_ITEM
@@ -6755,7 +6807,9 @@ static void xmb_context_reset_internal(xmb_handle_t *xmb,
    if (     gfx_thumbnail_is_enabled(
             menu_st->thumbnail_path_data, GFX_THUMBNAIL_RIGHT)
          || gfx_thumbnail_is_enabled(
-            menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT))
+            menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT)
+         || gfx_thumbnail_is_enabled(
+            menu_st->thumbnail_path_data, GFX_THUMBNAIL_BACKDROP))
    {
       if (     xmb->is_playlist
             || xmb->is_db_manager_list
@@ -7122,35 +7176,89 @@ static void xmb_render(void *data,
 
          thumbnail_icon = &node->thumbnail_icon;
 
+         /* Recover any icon whose async load was cancelled while scrolling */
+         gfx_thumbnail_reset_if_orphaned(&thumbnail_icon->icon);
+
+         if (thumbnail_icon->icon.status != GFX_THUMBNAIL_STATUS_UNKNOWN)
+            continue;
+
          if (cur_per_frame >= max_per_frame)
          {
-            node->icon_hide = true;
             xmb->thumbnails.pending_icons = XMB_PENDING_THUMBNAIL_ICONS;
             continue;
          }
 
-         if (thumbnail_icon->icon.status == GFX_THUMBNAIL_STATUS_UNKNOWN)
+         if (!xmb_load_dynamic_icon(
+                  thumbnail_icon->thumbnail_path_data.icon_path,
+                  &thumbnail_icon->icon))
          {
-            node->icon_hide = false;
-            if (!xmb_load_dynamic_icon(
-                     thumbnail_icon->thumbnail_path_data.icon_path,
-                     &thumbnail_icon->icon))
-            {
-               gfx_thumbnail_request_stream(
-                     &thumbnail_icon->thumbnail_path_data,
-                     p_anim,
-                     GFX_THUMBNAIL_ICON,
-                     playlist, i,
-                     &thumbnail_icon->icon,
-                     gfx_thumbnail_upscale_threshold,
-                     network_on_demand_thumbnails);
-            }
-            else
-               cur_per_frame++;
+            gfx_thumbnail_request_stream(
+                  &thumbnail_icon->thumbnail_path_data,
+                  p_anim,
+                  GFX_THUMBNAIL_ICON,
+                  playlist, i,
+                  &thumbnail_icon->icon,
+                  gfx_thumbnail_upscale_threshold,
+                  network_on_demand_thumbnails);
          }
+         else
+            cur_per_frame++;
 
          if (thumbnail_icon->icon.status == GFX_THUMBNAIL_STATUS_UNKNOWN)
             xmb->thumbnails.pending_icons = XMB_PENDING_THUMBNAIL_ICONS;
+      }
+   }
+
+   /* Handle any pending fullscreen backdrop load request */
+   if (xmb->thumbnails.pending_backdrop)
+   {
+      size_t selection                         = menu_st->selection_ptr;
+      playlist_t *playlist                     = playlist_get_cached();
+      unsigned gfx_thumbnail_upscale_threshold = settings->uints.gfx_thumbnail_upscale_threshold;
+
+      if (xmb->is_explore_list)
+         selection = menu_st->thumbnail_path_data ? menu_st->thumbnail_path_data->playlist_index : 0;
+
+      gfx_thumbnail_request_stream(
+            menu_st->thumbnail_path_data,
+            p_anim,
+            GFX_THUMBNAIL_BACKDROP,
+            playlist, selection,
+            &xmb->thumbnails.backdrop,
+            gfx_thumbnail_upscale_threshold,
+            false);
+
+      if (xmb->thumbnails.backdrop.status != GFX_THUMBNAIL_STATUS_UNKNOWN)
+         xmb->thumbnails.pending_backdrop = false;
+   }
+
+   /* Manage smooth crossfade / fade-out cleanup for previous backdrop */
+   if (xmb->thumbnails.backdrop_prev.texture)
+   {
+      if (     xmb->thumbnails.backdrop.status == GFX_THUMBNAIL_STATUS_AVAILABLE
+            && xmb->thumbnails.backdrop.alpha >= 0.995f)
+      {
+         gfx_thumbnail_reset(&xmb->thumbnails.backdrop_prev);
+      }
+      else if (xmb->thumbnails.backdrop.status == GFX_THUMBNAIL_STATUS_MISSING)
+      {
+         if (!(xmb->thumbnails.backdrop_prev.flags & GFX_THUMB_FLAG_FADE_ACTIVE))
+         {
+            gfx_animation_ctx_entry_t anim_entry;
+            xmb->thumbnails.backdrop_prev.flags |= GFX_THUMB_FLAG_FADE_ACTIVE;
+            anim_entry.easing_enum               = EASING_OUT_QUAD;
+            anim_entry.tag                       = (uintptr_t)&xmb->thumbnails.backdrop_prev.alpha;
+            anim_entry.duration                  = 200.0f;
+            anim_entry.target_value              = 0.0f;
+            anim_entry.subject                   = &xmb->thumbnails.backdrop_prev.alpha;
+            anim_entry.cb                        = NULL;
+            anim_entry.userdata                  = NULL;
+            gfx_animation_push(&anim_entry);
+         }
+         else if (xmb->thumbnails.backdrop_prev.alpha <= 0.005f)
+         {
+            gfx_thumbnail_reset(&xmb->thumbnails.backdrop_prev);
+         }
       }
    }
 
@@ -7329,6 +7437,146 @@ static void xmb_draw_bg(
          dispctx->draw(&draw, userdata, video_width, video_height);
    }
 #endif
+
+   if (dispctx->blend_end)
+      dispctx->blend_end(userdata);
+}
+
+static void xmb_draw_backdrop_texture(
+      void *userdata,
+      gfx_display_t *p_disp,
+      gfx_display_ctx_driver_t *dispctx,
+      unsigned video_width,
+      unsigned video_height,
+      gfx_thumbnail_t *thumbnail,
+      float brightness,
+      float alpha)
+{
+   gfx_display_ctx_draw_t draw;
+   float tex_coords[8];
+   float color[16];
+   float tex_aspect;
+   float scr_aspect;
+   float u0 = 0.0f, u1 = 1.0f;
+   float v0 = 0.0f, v1 = 1.0f;
+   const float *default_tc = NULL;
+   bool invert_v = true;
+   unsigned i;
+
+   if (   !thumbnail
+       || !thumbnail->texture
+       || !thumbnail->width
+       || !thumbnail->height
+       || !video_width
+       || !video_height
+       || alpha <= 0.001f
+       || brightness <= 0.001f)
+      return;
+
+   tex_aspect = (float)thumbnail->width / (float)thumbnail->height;
+   scr_aspect = (float)video_width / (float)video_height;
+
+   if (tex_aspect > scr_aspect)
+   {
+      float u_span = scr_aspect / tex_aspect;
+      u0 = (1.0f - u_span) * 0.5f;
+      u1 = 1.0f - u0;
+   }
+   else if (tex_aspect < scr_aspect)
+   {
+      float v_span = tex_aspect / scr_aspect;
+      v0 = (1.0f - v_span) * 0.5f;
+      v1 = 1.0f - v0;
+   }
+
+   if (dispctx->get_default_tex_coords)
+      default_tc = dispctx->get_default_tex_coords();
+   if (default_tc)
+      invert_v = (default_tc[1] > default_tc[5]);
+
+   if (invert_v)
+   {
+      tex_coords[0] = u0; tex_coords[1] = v1;
+      tex_coords[2] = u1; tex_coords[3] = v1;
+      tex_coords[4] = u0; tex_coords[5] = v0;
+      tex_coords[6] = u1; tex_coords[7] = v0;
+   }
+   else
+   {
+      tex_coords[0] = u0; tex_coords[1] = v0;
+      tex_coords[2] = u1; tex_coords[3] = v0;
+      tex_coords[4] = u0; tex_coords[5] = v1;
+      tex_coords[6] = u1; tex_coords[7] = v1;
+   }
+
+   for (i = 0; i < 4; i++)
+   {
+      color[i * 4 + 0] = brightness;
+      color[i * 4 + 1] = brightness;
+      color[i * 4 + 2] = brightness;
+      color[i * 4 + 3] = alpha;
+   }
+
+   memset(&draw, 0, sizeof(draw));
+   draw.x               = 0;
+   draw.y               = 0;
+   draw.width           = video_width;
+   draw.height          = video_height;
+   draw.texture         = thumbnail->texture;
+   draw.color           = color;
+   draw.vertex          = NULL;
+   draw.tex_coord       = tex_coords;
+   draw.vertex_count    = 4;
+   draw.prim_type       = GFX_DISPLAY_PRIM_TRIANGLESTRIP;
+   draw.pipeline_id     = 0;
+   draw.pipeline_active = false;
+
+   gfx_display_draw_bg(p_disp, &draw, userdata, true, alpha);
+
+   if (dispctx->draw)
+      dispctx->draw(&draw, userdata, video_width, video_height);
+}
+
+static void xmb_draw_backdrop(
+      xmb_handle_t *xmb,
+      void *userdata,
+      gfx_display_t *p_disp,
+      gfx_display_ctx_driver_t *dispctx,
+      unsigned video_width,
+      unsigned video_height,
+      float backdrop_opacity)
+{
+   bool has_prev;
+   bool has_cur;
+
+   if (!xmb || !dispctx || backdrop_opacity <= 0.001f)
+      return;
+
+   has_prev = (xmb->thumbnails.backdrop_prev.texture != 0
+         && xmb->thumbnails.backdrop_prev.alpha > 0.001f);
+   has_cur  = (xmb->thumbnails.backdrop.status == GFX_THUMBNAIL_STATUS_AVAILABLE
+         && xmb->thumbnails.backdrop.texture != 0
+         && xmb->thumbnails.backdrop.alpha > 0.001f);
+
+   if (!has_prev && !has_cur)
+      return;
+
+   if (dispctx->blend_begin)
+      dispctx->blend_begin(userdata);
+
+   if (has_prev)
+      xmb_draw_backdrop_texture(
+            userdata, p_disp, dispctx, video_width, video_height,
+            &xmb->thumbnails.backdrop_prev,
+            backdrop_opacity,
+            xmb->thumbnails.backdrop_prev.alpha * xmb->alpha);
+
+   if (has_cur)
+      xmb_draw_backdrop_texture(
+            userdata, p_disp, dispctx, video_width, video_height,
+            &xmb->thumbnails.backdrop,
+            backdrop_opacity,
+            xmb->thumbnails.backdrop.alpha * xmb->alpha);
 
    if (dispctx->blend_end)
       dispctx->blend_end(userdata);
@@ -7995,6 +8243,7 @@ static void xmb_frame(void *data, video_frame_info_t *video_info)
    gfx_display_set_alpha(xmb_coord_white, xmb->alpha);
 
    if (dispctx)
+   {
       xmb_draw_bg(
             userdata,
             p_disp,
@@ -8010,6 +8259,22 @@ static void xmb_frame(void *data, video_frame_info_t *video_info)
             xmb->bg_file_path,
             xmb_coord_black,
             xmb_coord_white);
+
+      if (settings->uints.menu_backdrop_thumbnails)
+         xmb_draw_backdrop(
+               xmb,
+               userdata,
+               p_disp,
+               dispctx,
+               video_width,
+               video_height,
+               settings->floats.menu_backdrop_opacity);
+      else if (xmb->thumbnails.backdrop.texture || xmb->thumbnails.backdrop_prev.texture)
+      {
+         gfx_thumbnail_reset(&xmb->thumbnails.backdrop);
+         gfx_thumbnail_reset(&xmb->thumbnails.backdrop_prev);
+      }
+   }
 
    selection = menu_st->selection_ptr;
 
@@ -9024,6 +9289,7 @@ static void *xmb_init(void **userdata, bool video_is_threaded)
    xmb->fullscreen_thumbnail_label[0]         = '\0';
 
    xmb->thumbnails.pending                    = XMB_PENDING_THUMBNAIL_NONE;
+   xmb->thumbnails.pending_backdrop           = false;
    gfx_thumbnail_set_stream_delay(-1.0f);
    gfx_thumbnail_set_fade_duration(-1.0f);
    gfx_thumbnail_set_fade_missing(false);
